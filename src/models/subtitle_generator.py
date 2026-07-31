@@ -8,6 +8,7 @@ import os
 import matplotlib.pyplot as plt
 from PIL import Image
 from torch.utils.data import Subset, DataLoader
+import matplotlib.pyplot as plt
 
 #hugging face
 from transformers import AutoTokenizer
@@ -25,8 +26,8 @@ vocab_size = tokenizer.vocab_size
 hidden_size = 256
 num_layers = 1
 num_classes = 10
-num_epochs = 10
-batch_size = 100
+num_epochs = 2
+batch_size = 30 #100
 learning_rate = 0.001  # tuning learning rate to 0.01 made no difference
 
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -45,13 +46,14 @@ dataset = prepare_data.Flickr8kDataset(
     transform=transform
 )
 
+dataset, dump_data = random_split(dataset, [0.20, 0.80]) # For testing purposes
 train_size = int(0.8 * len(dataset))
 test_size = len(dataset) - train_size
 
 train, test = random_split(dataset, [train_size, test_size])
 
-train_loader = DataLoader(train, batch_size=64, shuffle=True)
-test_loader = DataLoader(test, batch_size=64, shuffle=False)
+train_loader = DataLoader(train, batch_size=batch_size, shuffle=True)
+test_loader = DataLoader(test, batch_size=batch_size, shuffle=False)
 
 # CNN model to extract initial features, RNN to classify correct subtitle
 cnn_model = cnn_class.CNNExtractor().to(device)
@@ -66,6 +68,12 @@ n_total_steps = len(train_loader)
 
 #Signals the start of each sentence
 sos_token_id = tokenizer.pad_token_id
+
+# Storage for plotting (DEBUGGING PURPOSES)
+train_losses = []
+val_losses = []
+train_accuracies = []
+val_accuracies = []
 
 for epoch in range(num_epochs):
     rnn_model.train()
@@ -88,6 +96,12 @@ for epoch in range(num_epochs):
         #mask = mask[:, 1:]
 
         loss = criterion(rnn_output.reshape(-1, vocab_size), targets.reshape(-1))
+
+        # For accuracy, DEBUGGING PURPOSES
+        _, preds = torch.max(rnn_output, 1)
+        correct = torch.sum(preds == inputs)
+        train_losses.append(loss)
+        train_accuracies.append(correct)
 
         optimizer.zero_grad()
         loss.backward()
@@ -122,9 +136,37 @@ with torch.no_grad():
                 rnn_correct += 1
             rnn_samples += 1
 
+            val_losses.append(criterion(pred_cap, tar_cap))
+            val_accuracies.append(100.0 * (rnn_correct / rnn_samples))
+
 # Calculate accuracy
 rnn_accuracy = 100.0 * (rnn_correct / rnn_samples)
 print(f'RNN Model accuracy: {rnn_accuracy}%')
+
+
+plt.figure(figsize=(12, 5))
+
+# Plot Loss Curves
+plt.subplot(1, 2, 1)
+plt.plot(num_epochs, train_accuracies, 'b-', label='Train Loss')
+plt.plot(num_epochs, val_accuracies, 'r-', label='Val Loss')
+plt.title('Training and Validation Loss')
+plt.xlabel('Epochs')
+plt.ylabel('Loss')
+plt.legend()
+
+# Plot Accuracy Curves
+plt.subplot(1, 2, 2)
+plt.plot(num_epochs, train_losses, 'b-', label='Train Acc')
+plt.plot(num_epochs, val_losses, 'r-', label='Val Acc')
+plt.title('Training and Validation Accuracy')
+plt.xlabel('Epochs')
+plt.ylabel('Accuracy')
+plt.legend()
+
+plt.tight_layout()
+plt.show()
+
 
 PATH = 'rnn_model.pth'
 
