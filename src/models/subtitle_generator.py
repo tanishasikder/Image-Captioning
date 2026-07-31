@@ -60,6 +60,8 @@ cnn_model = cnn_class.CNNExtractor().to(device)
 
 rnn_model = gru_class.GRU(vocab_size, hidden_size, num_layers).to(device)
 criterion = nn.CrossEntropyLoss(ignore_index=tokenizer.pad_token_id)
+
+criterion1 = nn.BCEWithLogitsLoss()
 # Optimize the RNN and CNN
 optimizer = torch.optim.Adam(list(rnn_model.parameters()) + list(cnn_model.parameters()),
                               lr=learning_rate)
@@ -93,15 +95,17 @@ for epoch in range(num_epochs):
         targets = input_id # Original for mapping and teacher forcing
         rnn_output = rnn_model(inputs, hidden)
 
-        #mask = mask[:, 1:]
-
         loss = criterion(rnn_output.reshape(-1, vocab_size), targets.reshape(-1))
 
         # For accuracy, DEBUGGING PURPOSES
-        _, preds = torch.max(rnn_output, 1)
-        correct = torch.sum(preds == inputs)
+        preds = torch.argmax(rnn_output, dim=2)
+        correct = (preds == targets).sum().item()
+
+        total = targets.numel()
+        accuracy = correct / total
+
         train_losses.append(loss)
-        train_accuracies.append(correct)
+        train_accuracies.append(accuracy)
 
         optimizer.zero_grad()
         loss.backward()
@@ -122,6 +126,19 @@ with torch.no_grad():
         cnn_output = cnn_model(images)
         generated_ids = rnn_model.generate(cnn_output)  
 
+        # Need to convert from torch.int64 to torch.float64 for the 
+        # criterion. These have the same shapes so a different criterion
+        # is needed
+        generated_ids = generated_ids.to(torch.float64)
+        input_id = input_id.to(torch.float64)
+
+        loss = criterion1(generated_ids, input_id)
+        val_losses.append(loss)
+
+        # Convert back to int64 when converting to english words
+        generated_ids = generated_ids.to(torch.int64)
+        input_id = input_id.to(torch.int64)
+
         target = tokenizer.batch_decode(input_id, skip_special_tokens=True)
         predict = tokenizer.batch_decode(generated_ids, skip_special_tokens=True)
 
@@ -136,7 +153,6 @@ with torch.no_grad():
                 rnn_correct += 1
             rnn_samples += 1
 
-            val_losses.append(criterion(pred_cap, tar_cap))
             val_accuracies.append(100.0 * (rnn_correct / rnn_samples))
 
 # Calculate accuracy

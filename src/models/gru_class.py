@@ -25,7 +25,6 @@ class GRU(nn.Module):
         out, hidden = self.gru(embedding, hidden)
         # Pass to a fully connected layer
         out = self.fc(out)
-        print(f'output shape after forward pass: {out.shape}')
         return out
     
     def init_hidden(self, batch_size):
