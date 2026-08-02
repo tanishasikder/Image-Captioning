@@ -37,16 +37,18 @@ class GRU(nn.Module):
 
         input_token = torch.full((batch_size, 1), sos_token_id).to(device)
         generated_ids = []
+        all_logits = []
 
         for _ in range(max):
             embedding = self.embedding(input_token)
             output, hidden = self.gru(embedding, hidden)
-            logits = self.fc(output[:, -1, :])
 
+            logits = self.fc(output[:, -1, :])
+            all_logits.append(logits)
             next_token = torch.argmax(logits, dim=1, keepdim=True)
             generated_ids.append(next_token)
 
             input_token = next_token
     
         generated_ids = torch.cat(generated_ids, dim=1)
-        return generated_ids
+        return all_logits, generated_ids
