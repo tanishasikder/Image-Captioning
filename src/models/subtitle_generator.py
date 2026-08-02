@@ -142,7 +142,9 @@ with torch.no_grad():
         #input_id = input_id.to(torch.int32)
 
         #print('input_id', input_id)
-        loss = criterion(torch.tensor(all_logits), input_id)
+        hi = torch.tensor(all_logits, dtype=torch.float32)
+        print('size', all_logits.shape)
+        loss = criterion(hi, input_id)
         val_losses.append(loss)
 
         #for sentence in decoded:
