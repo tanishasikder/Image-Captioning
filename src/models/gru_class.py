@@ -45,6 +45,8 @@ class GRU(nn.Module):
 
             logits = self.fc(output[:, -1, :])
             all_logits.append(logits)
+            print('logit type', type(logits))
+            print('logit shape', logits.shape)
             next_token = torch.argmax(logits, dim=1, keepdim=True)
             generated_ids.append(next_token)
 

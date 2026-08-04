@@ -99,12 +99,17 @@ for epoch in range(num_epochs):
         #print(type(targets.reshape(-1)))
         #print(hi)
         #print(targets.reshape(-1))
-        print(type(targets[0]))
+        #print(type(targets[0]))
         loss = criterion(rnn_output.reshape(-1, vocab_size), targets.reshape(-1))
-
+        '''
+        print('before', rnn_output.shape)
+        print('before', targets.shape)
+        print('after', rnn_output.reshape(-1, vocab_size).shape)
+        print('after', targets.reshape(-1).shape)
+        '''
         # For accuracy, DEBUGGING PURPOSES
         preds = torch.argmax(rnn_output, dim=2)
-        correct = (preds == targets).sum().item()
+        correct = (preds == targets).sum()
 
         total = targets.numel()
         accuracy = correct / total
@@ -142,9 +147,11 @@ with torch.no_grad():
         #input_id = input_id.to(torch.int32)
 
         #print('input_id', input_id)
-        hi = torch.tensor(all_logits, dtype=torch.float32)
-        print('size', all_logits.shape)
-        loss = criterion(hi, input_id)
+        #all_logits = np.array(all_logits)
+        all_logits = torch.stack(all_logits)
+        #all_logits = all_logits.reshape(-1)
+        #tensor_logits = torch.from_numpy(all_logits)
+        loss = criterion(all_logits.reshape(-1, vocab_size), input_id.reshape(-1))
         val_losses.append(loss)
 
         #for sentence in decoded:
